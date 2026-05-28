@@ -125,6 +125,89 @@ app.get('/produtos/total-por-categoria', async (req, res) => {
     }
 });
 
+app.get('/movimentacoes/saidas', async (req, res) => {
+    try {
+       
+        const sql = `
+            SELECT 
+                m.id,
+                p.nome AS produto,
+                m.quantidade,
+                m.dt_saida
+            FROM movimentacoes m
+            JOIN produtos p ON p.id = m.id_produto
+            WHERE m.dt_saida IS NOT NULL
+            ORDER BY m.dt_saida DESC
+        `;
+
+        const [linhas] = await db.query(sql);
+
+        res.status(200).json(linhas);
+
+    } catch (erro) {
+        console.error('Erro ao listar saídas:', erro);
+        res.status(500).json({ erro: 'Erro interno ao buscar as saídas.' });
+    }
+});
+
+
+app.get('/produtos/alerta-estoque', async (req, res) => {
+    try {
+
+        const sql = 'SELECT * FROM vw_alerta_estoque WHERE quantidade <= 0 OR quantidade >= 100';
+        const [linhas] = await db.query(sql);
+
+        res.status(200).json({
+            descricao: 'Produtos que atingiram os limites mínimos ou máximos de estoque',
+            produtos: linhas
+        });
+    } catch (erro) {
+        console.error(erro);
+        res.status(500).json({ erro: 'Erro interno ao processar níveis de estoque.' });
+    }
+});
+
+app.get('/movimentacoes/relatorio', async (req, res) => {
+    try {
+        const sql = `
+            SELECT 
+                p.nome AS produto,
+                SUM(CASE WHEN m.dt_entrada IS NOT NULL THEN m.quantidade ELSE 0 END) AS total_entradas,
+                SUM(CASE WHEN m.dt_saida IS NOT NULL THEN m.quantidade ELSE 0 END) AS total_saidas
+            FROM movimentacoes m
+            JOIN produtos p ON p.id = m.id_produto
+            GROUP BY p.nome
+            ORDER BY p.nome
+        `;
+
+        const [linhas] = await db.query(sql);
+        res.status(200).json(linhas);
+
+    } catch (erro) {
+        console.error('Erro ao gerar relatório:', erro);
+        res.status(500).json({ erro: 'Erro interno ao gerar relatório.' });
+    }
+});
+
+app.get('/produtos/volume', async (req, res) => {
+    try {
+        const sql = `
+            SELECT
+            p.nome,
+            m.dt_entrada,
+            m.dt_saida
+            FROM movimentacoes m 
+            INNER JOIN produtos p ON p.id = m.id_produto
+            `;
+            const [linhas] = await db.query(sql);
+            res.status(200).json(linhas);
+
+    } catch (erro) {
+        console.error('Erro', erro);
+        res.status(200).status.json({erro: err.message})
+    }
+});
+
 app.listen(PORT, () => {
     console.log(`Servidor rodando na porta ${PORT}`);
 });
